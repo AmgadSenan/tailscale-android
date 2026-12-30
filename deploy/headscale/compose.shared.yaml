@@ -1,0 +1,38 @@
+name: personal-headscale
+services:
+  headscale:
+    image: docker.io/headscale/headscale:0.29.9
+    command: serve
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /var/run/headscale
+    cpus: 0.5
+    mem_limit: 512m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "0.0.0.0:3478:3478/udp"
+    volumes:
+      - ./config.shared.yaml:/etc/headscale/config.yaml:ro
+      - headscale-data:/var/lib/headscale
+    networks:
+      proxy:
+        aliases:
+          - headscale-personal
+
+networks:
+  proxy:
+    external: true
+    name: personal-headscale-proxy
+
+volumes:
+  headscale-data:

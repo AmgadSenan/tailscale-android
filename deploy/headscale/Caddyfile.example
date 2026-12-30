@@ -1,0 +1,14 @@
+# Import this as a separate site in the existing Caddy configuration.
+# Replace vpn.example.com with the chosen DNS-only hostname.
+http://vpn.example.com {
+    handle /generate_204 {
+        respond 204
+    }
+    handle {
+        redir https://{host}{uri}
+    }
+}
+
+vpn.example.com {
+    reverse_proxy headscale-personal:8080
+}

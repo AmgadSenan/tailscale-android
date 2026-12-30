@@ -12,6 +12,27 @@ From this directory:
 2. Run `docker compose config --quiet` and `docker compose run --rm headscale configtest`.
 3. Run `docker compose up -d`. Check `docker compose logs headscale` and verify `curl --fail https://YOUR_HOSTNAME/health` from outside the server (valid TLS required). Never bypass TLS validation.
 
+## Shared server with existing Caddy
+
+Use this alternative when the server already hosts HTTPS services. It does not replace the standalone deployment above. The existing Caddy stays responsible for TCP 80/443 and certificates, and Headscale publishes only STUN on UDP 3478.
+
+1. Verify resource headroom (CPU, RAM, traffic allowance), that UDP 3478 is free and allowed in the host/provider firewall, and that the service will not interfere with existing sites. Obtain operator approval before changing production.
+2. Add a DNS-only A record for the chosen hostname pointing at the server's public IPv4. Do not use an HTTP CDN proxy or tunnel for this endpoint.
+3. Copy `config.example.yaml` to `config.shared.yaml`; replace the server URL hostname and DERP example IPv4. Set `listen_addr: 0.0.0.0:8080` and `tls_letsencrypt_hostname: ""`. Leave both manual TLS paths empty: Caddy terminates TLS, not Headscale.
+4. Have the administrator create the dedicated bridge network `personal-headscale-proxy` and attach **only** Headscale and the existing Caddy (use the external network in the persistent Caddy Compose specification; plan a live network attachment and graceful configuration reload, not an unplanned production container recreation). Do not join the ERP or database networks or mount the Docker socket. Verify private production container addresses/ports are inaccessible from the new service; enforce any necessary host firewall rules.
+5. Use the separate Compose project:
+   ```sh
+   docker compose -f compose.shared.yaml config --quiet
+   docker compose -f compose.shared.yaml run --rm headscale configtest
+   docker compose -f compose.shared.yaml up -d
+   ```
+6. Adapt `Caddyfile.example` to the approved hostname as a separate virtual host. Validate the complete Caddy configuration and reload gracefully. Check the new HTTPS health endpoint and the existing production sites; roll back only the new virtual host/service if checks fail. Make the Caddy network and site configuration persistent through future production deployments.
+7. Register the two phones as below, using `docker compose -f compose.shared.yaml exec headscale headscale ...` for the CLI.
+
+Initial limits are 0.5 CPU and 512 MiB RAM; these are trial limits, not capacity guarantees. Monitor CPU/memory, traffic and production health during direct and DERP-relayed connections. Docker network separation does not grant VM-grade isolation; confirm firewall boundaries and restrict DERP to registered nodes. The host is not configured as an exit node.
+
+To stop the trial, stop only this Compose project (no volume deletion). Remove its virtual host from Caddy via a validated graceful reload if reverting. Leave existing services and their networks untouched.
+
 ## Register two phones only
 
 Use a single personal Headscale user. Create one single-use auth key at a time (defaults: one hour, not reusable):
@@ -43,6 +64,7 @@ The named volume holds the SQLite database, server keys, and ACME certificates. 
 No hosting resources or DNS are created by these files. Configuration validation and end-to-end testing are required during deployment.
 
 Official references:
+- https://headscale.net/stable/ref/integration/reverse-proxy/
 - https://github.com/juanfont/headscale/blob/v0.29.9/config-example.yaml
 - https://headscale.net/stable/ref/derp/
 - https://headscale.net/stable/ref/tls/
