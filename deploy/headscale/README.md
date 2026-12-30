@@ -18,7 +18,7 @@ Use this alternative when the server already hosts HTTPS services. It does not r
 
 1. Verify resource headroom (CPU, RAM, traffic allowance), that UDP 3478 is free and allowed in the host/provider firewall, and that the service will not interfere with existing sites. Obtain operator approval before changing production.
 2. Add a DNS-only A record for the chosen hostname pointing at the server's public IPv4. Do not use an HTTP CDN proxy or tunnel for this endpoint.
-3. Copy `config.example.yaml` to `config.shared.yaml`; replace the server URL hostname and DERP example IPv4. Set `listen_addr: 0.0.0.0:8080` and `tls_letsencrypt_hostname: ""`. Leave both manual TLS paths empty: Caddy terminates TLS, not Headscale.
+3. Copy `config.example.yaml` to `config.shared.yaml`; replace the server URL hostname and DERP example IPv4. Set `listen_addr: 0.0.0.0:8080` and `tls_letsencrypt_hostname: ""`. Leave both manual TLS paths empty: Caddy terminates TLS, not Headscale. Ensure the config file is readable inside the capability-restricted container (e.g. mode `0644` for this non-secret configuration; never put auth keys in this file).
 4. Have the administrator create the dedicated bridge network `personal-headscale-proxy` and attach **only** Headscale and the existing Caddy (use the external network in the persistent Caddy Compose specification; plan a live network attachment and graceful configuration reload, not an unplanned production container recreation). Do not join the ERP or database networks or mount the Docker socket. Verify private production container addresses/ports are inaccessible from the new service; enforce any necessary host firewall rules.
 5. Use the separate Compose project:
    ```sh
